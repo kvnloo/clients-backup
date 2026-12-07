@@ -7854,6 +7854,9 @@
   "learnMore": {
     "message": "Learn more"
   },
+  "webauthnCredentialNoticeBadge": {
+    "message": "Review"
+  },
   "webauthnCredentialNoticeTitle": {
     "message": "About this passkey"
   },
