@@ -285,7 +285,7 @@ menu).
 | `libs/vault/src/components/item-copy-actions/item-copy-actions.component.ts`   | Add a `singleCopyable<Type>` getter (for single-field quick copy button), a `has<Type>Values` getter, and a `getNumberOf<Type>Values()` method. Follow the Card pattern.                                                                        |
 | `libs/vault/src/components/item-copy-actions/item-copy-actions.component.html` | Add a `CipherType.<Type>` section using `@if` syntax (NOT `*ngIf`) with the single/multi field pattern.                                                                                                                                         |
 
-Browser, web, and desktop all render this shared `vault-item-copy-actions` component (browser through its `app-item-copy-actions` wrapper, web from `vault-cipher-row`, desktop from the vault table's actions column), so no client-specific copy changes are needed.
+Browser, web, and desktop all render this shared `vault-item-copy-actions` component (browser through its `app-item-copy-actions` wrapper, web's org/collections vault from `vault-cipher-row`, and web's individual vault plus desktop from the vault table's actions column), so no client-specific copy changes are needed.
 
 #### Critical Warnings
 
