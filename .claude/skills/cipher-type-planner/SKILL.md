@@ -156,11 +156,11 @@ _Include if `$0` is `web` or `all`:_
 
 _Include if `$0` is `desktop` or `all`:_
 
-- `apps/desktop/src/vault/app/vault-v3/vault-filter/filters/type-filter.component.ts` - Add `ConfigService`, `combineLatest` with feature flag
+- `libs/vault/src/components/vault-items-table/vault-items-table.component.ts` - The Type chip offers every type in `DIALOG_CIPHER_MENU_ITEMS` by default; while the type is feature-flagged, have the desktop host pass a narrowed `[cipherTypes]` to `<vault-items-table>` in `apps/desktop/src/vault/app/vault-v3/vault-list-table/vault-list-table.component.html`
 
 _Include if `$0` is `browser` or `all`:_
 
-- `apps/browser/src/vault/popup/services/vault-popup-list-filters.service.ts` - Add `ConfigService`, feature-flag-gate `cipherTypes`
+- `apps/browser/src/vault/popup/services/vault-popup-list-table-filters.service.ts` - Feature-flag-gate the new type in `cipherTypes$`, which picks `DIALOG_CIPHER_MENU_ITEMS` or `CIPHER_MENU_ITEMS` by `PM32009NewItemTypes`
 
 **New item menus (feature-flag-gated):**
 
@@ -176,7 +176,7 @@ _Include if `$0` is `web` or `all`:_
 
 _Include if `$0` is `browser` or `all`:_
 
-- `apps/browser/src/vault/popup/components/vault/new-item-dropdown/new-item-dropdown.component.ts` - Add `ConfigService`, `combineLatest` with feature flag
+- `apps/browser/src/vault/popup/components/vault/vault-fab/vault-fab.component.ts` - Feature-flag-gate the new type in `cipherMenuItems`
 
 **Localization (add i18n keys):**
 
@@ -300,9 +300,9 @@ menu). Include only the sections relevant to `$0`.
 
 #### Desktop (include if `$0` is `desktop` or `all`)
 
-| File                                                                            | What to add                                                                                                                                                                              |
-| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/desktop/src/vault/app/vault-v3/vault-items/vault-cipher-row.component.ts` | Add a `CipherType.<Type>` case to the `copyFields` computed signal, returning `CopyFieldConfig[]` entries. This is the most modern pattern — uses a computed signal rather than getters. |
+| File                                                                           | What to add                                                                                                                                             |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `libs/vault/src/components/item-copy-actions/item-copy-actions.component.html` | Add a `CipherType.<Type>` section using `@if` syntax. The desktop vault table's actions column renders this shared `vault-item-copy-actions` component. |
 
 #### Critical Warnings
 
