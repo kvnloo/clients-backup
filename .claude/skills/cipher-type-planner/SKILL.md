@@ -255,7 +255,7 @@ to `$0` (shared steps are always included):
 8. Vault filters with feature flag gating — CRITICAL for ciphers to appear _(shared + `$0`)_
 9. New item menus with feature flag gating _(shared + `$0`)_
 10. Per-app UI (form section, view section) _(shared)_
-11. Context menu / copy actions — see Section 8 _(shared + `$0`)_
+11. Context menu / copy actions — see Section 8 _(shared)_
 12. CLI _(only if `$0` is `cli` or `all`)_
 13. Autofill _(only if `$0` is `browser` or `all`)_
 14. Tests _(shared + `$0`)_
