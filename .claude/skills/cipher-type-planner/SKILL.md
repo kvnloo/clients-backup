@@ -156,7 +156,7 @@ _Include if `$0` is `web` or `all`:_
 
 _Include if `$0` is `desktop` or `all`:_
 
-- `libs/vault/src/components/vault-items-table/vault-items-table.component.ts` - The Type chip offers every type in `DIALOG_CIPHER_MENU_ITEMS` by default; while the type is feature-flagged, have the desktop host pass a narrowed `[cipherTypes]` to `<vault-items-table>` in `apps/desktop/src/vault/app/vault-v3/vault-list-table/vault-list-table.component.html`
+- `apps/desktop/src/vault/app/vault-v3/vault-list-table/vault-list-table.component.html` - While the type is feature-flagged, pass a narrowed `[cipherTypes]` to `<vault-items-table>` (its Type chip otherwise offers every type in `DIALOG_CIPHER_MENU_ITEMS`)
 
 _Include if `$0` is `browser` or `all`:_
 
