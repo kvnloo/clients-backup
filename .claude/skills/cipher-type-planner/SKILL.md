@@ -151,7 +151,7 @@ _Always included (shared):_
 
 _Include if `$0` is `web` or `all`:_
 
-- `apps/web/src/app/vault/individual-vault/vault.component.html` - The individual vault's Type chip comes from `<vault-items-table>` (every type in `DIALOG_CIPHER_MENU_ITEMS` by default); while the type is feature-flagged, pass it a narrowed `[cipherTypes]`
+- `apps/web/src/app/vault/individual-vault/vault.component.html` - While the type is feature-flagged, pass a narrowed `[cipherTypes]` to `<vault-items-table>` (its Type chip otherwise offers every type in `DIALOG_CIPHER_MENU_ITEMS`)
 - `apps/web/src/app/admin-console/organizations/collections/vault-filter/vault-filter.component.ts` - Feature-flag-gate in `buildAllFilters()`
 
 _Include if `$0` is `desktop` or `all`:_
