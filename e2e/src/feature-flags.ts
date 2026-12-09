@@ -11,6 +11,8 @@ export const FeatureFlag = Object.freeze({
   VFO1Foundation: "vfo1-foundation",
   // Lets the authenticator create ES384 passkeys.
   P384Passkeys: "p384-passkeys",
+  // The members table with template ids on its row menus.
+  MembersTableV2: "pm-37463-members-table-v2",
 } as const);
 export type FeatureFlag = (typeof FeatureFlag)[keyof typeof FeatureFlag];
 
