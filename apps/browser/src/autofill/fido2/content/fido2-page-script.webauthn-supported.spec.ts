@@ -57,7 +57,10 @@ describe("Fido2 page script with native WebAuthn support", () => {
   const mockCredentialAssertResult = createAssertCredentialResultMock();
   setupMockedWebAuthnSupport();
 
+  let nativeCreate: jest.Mock;
+
   beforeAll(() => {
+    nativeCreate = navigator.credentials.create as jest.Mock;
     // FIXME: Remove when updating file. Eslint update
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     require("./fido2-page-script");
@@ -89,6 +92,28 @@ describe("Fido2 page script with native WebAuthn support", () => {
       } catch {
         expect(WebauthnUtils.mapCredentialRegistrationResult).not.toHaveBeenCalled();
       }
+    });
+
+    it("delegates conditional registration to the browser without opening Bitwarden's modal", async () => {
+      nativeCreate.mockClear();
+      (WebauthnUtils.mapCredentialCreationOptions as jest.Mock).mockClear();
+      const options = createCredentialCreationOptionsMock({ mediation: "conditional" });
+
+      await navigator.credentials.create(options);
+
+      expect(nativeCreate).toHaveBeenCalledWith(options);
+      expect(messenger.request).not.toHaveBeenCalled();
+      expect(WebauthnUtils.mapCredentialCreationOptions).not.toHaveBeenCalled();
+    });
+
+    it("keeps handling non-conditional registration through Bitwarden", async () => {
+      nativeCreate.mockClear();
+      const options = createCredentialCreationOptionsMock({ mediation: "optional" });
+
+      await navigator.credentials.create(options);
+
+      expect(messenger.request).toHaveBeenCalledTimes(1);
+      expect(nativeCreate).not.toHaveBeenCalled();
     });
 
     it("creates and returns a WebAuthn credential when the navigator API is called to create credentials", async () => {

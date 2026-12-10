@@ -70,6 +70,16 @@ describe("Fido2 page script without native WebAuthn support", () => {
       });
     });
 
+    it("rejects conditional registration without opening Bitwarden's modal", async () => {
+      const options = createCredentialCreationOptionsMock({ mediation: "conditional" });
+      (messenger.request as jest.Mock).mockClear();
+
+      await expect(navigator.credentials.create(options)).rejects.toMatchObject({
+        name: "NotSupportedError",
+      });
+      expect(messenger.request).not.toHaveBeenCalled();
+    });
+
     it("creates and returns a WebAuthn credential", async () => {
       await navigator.credentials.create(mockCredentialCreationOptions);
 

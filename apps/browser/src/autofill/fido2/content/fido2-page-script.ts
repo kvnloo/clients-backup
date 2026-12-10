@@ -99,6 +99,15 @@ import { Messenger } from "./messaging/messenger";
       return await browserCredentials.create(options);
     }
 
+    // Bitwarden does not support conditional registration. Without this guard the request
+    // opens the modal "Save passkey" window and stays pending until the window is closed.
+    if (options?.mediation === "conditional") {
+      if (!browserNativeWebauthnSupport) {
+        throw new DOMException("Conditional registration is not supported.", "NotSupportedError");
+      }
+      return await browserCredentials.create(options);
+    }
+
     const authenticatorAttachmentIsPlatform =
       options?.publicKey?.authenticatorSelection?.authenticatorAttachment === "platform";
 
