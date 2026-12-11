@@ -4028,6 +4028,36 @@ describe("AutofillService", () => {
           expect(value.script[2]).toStrictEqual(["fill_by_opid", "expirationDate", dateFormat[1]]);
         });
       });
+
+      const months = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"];
+      const monthFormats: [string, (m: string) => string][] = [
+        ["mm/yy", (m) => `${m}/24`],
+        ["m/yy", (m) => `${Number(m)}/24`],
+        ["yyyy/mm", (m) => `2024/${m}`],
+        ["yyyy/m", (m) => `2024/${Number(m)}`],
+      ];
+
+      monthFormats.forEach(([format, expected]) => {
+        months.forEach((month) => {
+          it(`fills expMonth '${month}' for the '${format}' format without altering the month`, async () => {
+            expirationDateField.placeholder = format;
+            options.cipher.card.expMonth = month;
+
+            const value = await autofillService["generateCardFillScript"](
+              fillScript,
+              pageDetails,
+              filledFields,
+              options,
+            );
+
+            expect(value.script[2]).toStrictEqual([
+              "fill_by_opid",
+              "expirationDate",
+              expected(month),
+            ]);
+          });
+        });
+      });
     });
   });
 
