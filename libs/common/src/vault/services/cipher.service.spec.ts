@@ -1,5 +1,5 @@
 import { mock } from "jest-mock-extended";
-import { Observable, Subscription, firstValueFrom, of, throwError } from "rxjs";
+import { BehaviorSubject, Observable, Subscription, firstValueFrom, of, throwError } from "rxjs";
 
 // This import has been flagged as unallowed for this class. It may be involved in a circular dependency loop.
 // eslint-disable-next-line no-restricted-imports
@@ -367,14 +367,112 @@ describe("Cipher Service", () => {
       ).resolves.toEqual([view]);
       expect(decryptAll).toHaveBeenCalledTimes(2);
     });
+  });
 
-    it("does not decrypt again after a successful server write", async () => {
-      const redecrypt = jest.spyOn((cipherService as any).redecryptCipherViewsForUser$, "next");
-      cipherSdkService.deleteWithServer.mockResolvedValue(undefined);
+  it("leaves the decrypt to the state change after a server write that changes ciphers", async () => {
+    const ciphersState = stateProvider.singleUser.getFake(mockUserId, ENCRYPTED_CIPHERS);
+    ciphersState.nextState({ [cipherData.id]: cipherData } as Record<CipherId, CipherData>);
+    const redecrypt = jest.spyOn((cipherService as any).redecryptCipherViewsForUser$, "next");
+    cipherSdkService.deleteWithServer.mockImplementation(async () => {
+      ciphersState.nextState({});
+    });
 
-      await cipherService.deleteWithServer("id", mockUserId);
+    jest.useFakeTimers();
+    try {
+      await cipherService.deleteWithServer(cipherData.id, mockUserId);
+      jest.runAllTimers();
+    } finally {
+      jest.useRealTimers();
+    }
 
-      expect(redecrypt).not.toHaveBeenCalled();
+    expect(redecrypt).not.toHaveBeenCalled();
+  });
+
+  it("keeps views cleared when the vault locks shortly after an unchanged write", async () => {
+    jest.useFakeTimers();
+    try {
+      const keys$ = new BehaviorSubject<CipherDecryptionKeys | null>({} as CipherDecryptionKeys);
+      keyService.cipherDecryptionKeys$.mockReturnValue(keys$);
+      stateProvider.singleUser
+        .getFake(mockUserId, ENCRYPTED_CIPHERS)
+        .nextState({ [cipherData.id]: cipherData } as Record<CipherId, CipherData>);
+      jest
+        .spyOn(cipherService as any, "getAllDecryptedIncludingRestricted")
+        .mockResolvedValue([new CipherView(encryptionContext.cipher)]);
+      let views: CipherView[] | null | undefined;
+      cipherService.cipherViews$(mockUserId).subscribe((v) => (views = v));
+      await jest.advanceTimersByTimeAsync(0);
+      expect(views).toHaveLength(1);
+
+      cipherSdkService.moveManyWithServer.mockResolvedValue(undefined);
+      await cipherService.moveManyWithServer([cipherData.id], "same-folder", mockUserId);
+      await jest.advanceTimersByTimeAsync(998);
+
+      // LockService clears the cache and drops the user key a few ms later.
+      await cipherService.clearCache(mockUserId);
+      await jest.advanceTimersByTimeAsync(5);
+      keys$.next(null);
+      await jest.advanceTimersByTimeAsync(2000);
+
+      expect(views).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  // The extension's storage does not announce a write of identical data.
+  describe("write that leaves the stored ciphers unchanged", () => {
+    let view: CipherView;
+
+    beforeEach(async () => {
+      const ciphersState = stateProvider.singleUser.getFake(mockUserId, ENCRYPTED_CIPHERS);
+      ciphersState.nextState({ [cipherData.id]: cipherData } as Record<CipherId, CipherData>);
+      // Returns the stored ciphers without emitting them, as the extension does here.
+      jest
+        .spyOn(ciphersState, "update")
+        .mockResolvedValue({ [cipherData.id]: cipherData } as Record<CipherId, CipherData>);
+      keyService.cipherDecryptionKeys$.mockReturnValue(of({} as CipherDecryptionKeys));
+      view = new CipherView(encryptionContext.cipher);
+      view.id = cipherData.id;
+      jest
+        .spyOn(cipherService as any, "getAllDecryptedIncludingRestricted")
+        .mockResolvedValue([view]);
+      await cipherService.getAllDecryptedForIdsIncludingRestricted(mockUserId, [view.id]);
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it("decrypts again after a server write", async () => {
+      cipherSdkService.moveManyWithServer.mockResolvedValue(undefined);
+
+      await cipherService.moveManyWithServer([view.id], null, mockUserId);
+
+      await expect(
+        cipherService.getAllDecryptedForIdsIncludingRestricted(mockUserId, [view.id]),
+      ).resolves.toEqual([view]);
+    });
+
+    it("decrypts again after a failed local write", async () => {
+      const ciphersState = stateProvider.singleUser.getFake(mockUserId, ENCRYPTED_CIPHERS);
+      jest.spyOn(ciphersState, "update").mockRejectedValue(new Error("storage error"));
+
+      await expect(cipherService.upsert(new CipherData(), mockUserId)).rejects.toThrow(
+        "storage error",
+      );
+
+      await expect(
+        cipherService.getAllDecryptedForIdsIncludingRestricted(mockUserId, [view.id]),
+      ).resolves.toEqual([view]);
+    });
+
+    it("decrypts again after an upsert", async () => {
+      await cipherService.upsert(new CipherData(), mockUserId);
+
+      await expect(
+        cipherService.getAllDecryptedForIdsIncludingRestricted(mockUserId, [view.id]),
+      ).resolves.toEqual([view]);
     });
   });
 

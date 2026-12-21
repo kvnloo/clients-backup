@@ -7,12 +7,18 @@ import {
   firstValueFrom,
   from,
   map,
+  merge,
   Observable,
   of,
+  ReplaySubject,
+  skip,
   startWith,
   Subject,
   switchMap,
+  take,
+  takeUntil,
   tap,
+  timer,
 } from "rxjs";
 
 // This import has been flagged as unallowed for this class. It may be involved in a circular dependency loop.
@@ -70,6 +76,9 @@ import {
 const PERF_TRACK_GROUP = PerfTrackGroup.Unlock;
 const PERF_TRACK = "Vault Items";
 
+/** How long after a write the encrypted state may take to emit the change. */
+const STATE_CHANGE_TIMEOUT_MS = 1000;
+
 // New cipher operations must go through the SDK (CipherSdkService/CipherEncryptionService), not ApiService/EncryptService.
 // See libs/common/src/vault/CONTRIBUTING.md.
 export class CipherService implements CipherServiceAbstraction {
@@ -84,7 +93,7 @@ export class CipherService implements CipherServiceAbstraction {
    */
   private clearCipherViewsForUser$: Subject<UserId> = new Subject<UserId>();
 
-  /** Decrypts a user's views again when no encrypted state change will, e.g. after a failed write. */
+  /** Decrypts a user's views again when no encrypted state change will, e.g. after an unchanged write. */
   private redecryptCipherViewsForUser$: Subject<UserId> = new Subject<UserId>();
 
   constructor(
@@ -295,21 +304,51 @@ export class CipherService implements CipherServiceAbstraction {
   }
 
   /**
-   * Clears the decrypted views before an SDK write. A failed write leaves encrypted state unchanged,
-   * so decrypt again rather than leave the views null.
+   * Clears the decrypted views before an SDK write, see {@link refillAfter}.
    */
   private async writeWithServer<T>(userId: UserId, write: () => Promise<T>): Promise<T> {
     await this.clearCache(userId);
+    return await this.refillAfter(userId, write);
+  }
+
+  /**
+   * Runs a write whose encrypted state change decrypts the cleared views again. Without a change,
+   * decrypts them here instead of leaving them null: the write failed, or the extension's storage
+   * emitted nothing because the data is identical, e.g. a move to the same folder.
+   */
+  private async refillAfter<T>(userId: UserId, write: () => Promise<T>): Promise<T> {
+    // Emits once this write must not refill the views anymore: a state change does it, or they were
+    // cleared again, by a newer write that refills them itself or by a lock.
+    const superseded$ = new ReplaySubject<unknown>(1);
+    const subscription = merge(
+      // The first value is the current state.
+      this.encryptedCiphersState(userId).state$.pipe(skip(1)),
+      this.clearCipherViewsForUser$.pipe(filter((id) => id === userId)),
+    )
+      .pipe(take(1))
+      .subscribe(superseded$);
+
     try {
-      return await write();
+      const result = await write();
+
+      // Not right away: the change can arrive after the write, and decrypting before it would bring
+      // back the old views.
+      timer(STATE_CHANGE_TIMEOUT_MS)
+        .pipe(takeUntil(superseded$))
+        .subscribe(() => {
+          subscription.unsubscribe();
+          this.onWriteUnchanged(userId);
+        });
+      return result;
     } catch (e) {
-      this.onWriteFailed(userId);
+      subscription.unsubscribe();
+      this.onWriteUnchanged(userId);
       throw e;
     }
   }
 
-  /** Runs after a server write fails. Encrypted state is unchanged, so this decrypts again. */
-  protected onWriteFailed(userId: UserId): void {
+  /** Runs after a write that did not change the encrypted state, to decrypt the views again. */
+  protected onWriteUnchanged(userId: UserId): void {
     this.redecryptCipherViewsForUser$.next(userId);
   }
 
@@ -1297,12 +1336,12 @@ export class CipherService implements CipherServiceAbstraction {
 
     await this.clearCache(userId);
 
-    const updatedCiphers = await this.stateProvider
-      .getUser(userId, ENCRYPTED_CIPHERS)
-      .update((current) => {
+    const updatedCiphers = await this.refillAfter(userId, () =>
+      this.stateProvider.getUser(userId, ENCRYPTED_CIPHERS).update((current) => {
         const result = update(current ?? {});
         return result;
-      });
+      }),
+    );
 
     // Some state storage providers (e.g. Electron) don't update the state immediately, wait for next tick
     // Otherwise, subscribers to cipherViews$ can get stale data
